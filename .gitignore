@@ -1,0 +1,6 @@
+.venv/
+.env
+data/
+output/
+__pycache__/
+config/google_service_account.json

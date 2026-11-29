@@ -1,0 +1,131 @@
+# Keyword filter, built from the client's "Eknath Shinde Keywords.xlsx".
+#
+# A story is sent to the AI when its headline or text contains:
+#   * at least one "core" term, OR
+#   * at least one "topic_needs_context" term AND one "government_context" term.
+# Stories containing an "exclude" term are always skipped.
+# Matching is case-insensitive and also matches inside longer Marathi words
+# (for example "शिंदे" matches "शिंदेंनी").
+#
+# news_types only add a label to the story (the "News type" column in Excel).
+
+require_match: true
+
+core:
+  # Eknath Shinde and Shiv Sena
+  - एकनाथ शिंदे
+  - एकनाथजी शिंदे
+  - शिंदे साहेब
+  - शिंदे गट
+  - शिंदेंच्या
+  - शिंदेंनी
+  - Eknath Shinde
+  - Shinde
+  - शिवसेना
+  - शिवसैनिक
+  - Shiv Sena
+  - श्रीकांत शिंदे
+  # Mahayuti and the state government
+  - महायुती
+  - Mahayuti
+  - उपमुख्यमंत्री
+  - मुख्यमंत्री
+  - फडणवीस
+  - Fadnavis
+  - अजित पवार
+  - भाजप
+  - BJP
+  - राज्य सरकार
+  - महाराष्ट्र सरकार
+  - शासन निर्णय
+  - मंत्रिमंडळ
+  # Modi and Amit Shah
+  - मोदी
+  - Modi
+  - अमित शाह
+  - अमित शहा
+  - Amit Shah
+  # Opponents (stories about them feed the Controversy / Criticism type)
+  - उद्धव ठाकरे
+  - आदित्य ठाकरे
+  - ठाकरे गट
+  - Uddhav
+  - महाविकास आघाडी
+  - काँग्रेस
+  - Congress
+  - शरद पवार
+  - रोहित पवार
+  - संजय राऊत
+
+topic_needs_context:
+  - शेतकरी
+  - शेतकऱ्यां
+  - बळीराजा
+  - महिला
+  - लाडकी बहीण
+  - लाडक्या बहिणी
+  - योजना
+  - विकास
+  - प्रकल्प
+  - महामार्ग
+  - मेट्रो
+  - भूमिपूजन
+  - उद्घाटन
+  - बचाव
+  - मदत
+
+government_context:
+  - सरकार
+  - शासन
+  - मंत्री
+  - महापालिका
+  - जिल्हाधिकारी
+
+exclude:
+  - Top Headlines
+  - टॉप 10 हेडलाईन्स
+  - राशीभविष्य
+  - horoscope
+  - IPL
+
+# The 12 news types from the client's keyword sheet.
+# search_phrases: the original English search phrases from the sheet (kept for reference
+#                 and for a future search-based source).
+# terms: words that tag a story with this news type.
+news_types:
+  Political Updates:
+    search_phrases: [Eknath Shinde latest news, Eknath Shinde political statement]
+    terms: [political statement, वक्तव्य, विधान]
+  Government Decisions:
+    search_phrases: [Eknath Shinde government decisions, Maharashtra government announcement]
+    terms: [government decision, announcement, शासन निर्णय, मंत्रिमंडळ, निर्णय, घोषणा, मंजुरी]
+  Public Meetings:
+    search_phrases: [Eknath Shinde public meeting, Eknath Shinde rally, Eknath Shinde speech]
+    terms: [public meeting, rally, speech, सभा, मेळावा, भाषण, रॅली]
+  Party Activities:
+    search_phrases: [Shiv Sena Shinde faction news, Shiv Sena party meeting, Eknath Shinde party activities]
+    terms: [party meeting, पक्षप्रवेश, पदाधिकारी, शिवसैनिक, कार्यकर्त्यां, बैठक]
+  Development Projects:
+    search_phrases: [Eknath Shinde development projects, infrastructure projects Maharashtra, Shinde project inauguration]
+    terms: [infrastructure, inauguration, प्रकल्प, उद्घाटन, भूमिपूजन, मेट्रो, महामार्ग, उड्डाणपूल, विकासकाम]
+  Welfare Schemes:
+    search_phrases: [Eknath Shinde welfare schemes, Maharashtra public welfare announcement]
+    terms: [welfare, scheme, योजना, लाभार्थी, अनुदान, लाडकी बहीण, लाडक्या बहिणी]
+  Press Conferences:
+    search_phrases: [Eknath Shinde press conference, Eknath Shinde media interaction, eknath Shinde official statement]
+    terms: [press conference, पत्रकार परिषद, माध्यमांशी, प्रसारमाध्यमांशी]
+  Political Reactions:
+    search_phrases: [Eknath Shinde reaction, Eknath Shinde criticism, Shinde responds to opposition]
+    terms: [reaction, criticism, प्रतिक्रिया, टीका, पलटवार, प्रत्युत्तर, टोला, आरोप]
+  Maharashtra Politics:
+    search_phrases: [Eknath Shinde Maharashtra politics, Shinde Fadnavis political news, Maharashtra political controversy]
+    terms: [controversy, वादग्रस्त, राजकीय भूकंप, राजकीय घडामोड, सत्तासंघर्ष]
+  Thane & Mumbai:
+    search_phrases: [Eknath Shinde Thane news, Eknath Shinde Mumbai visit, Thane development projects]
+    terms: [Thane, Mumbai, ठाणे, ठाण्या, मुंबई]
+  Elections:
+    search_phrases: [Eknath Shinde election campaign, Shiv Sena election strategy, Eknath Shinde candidate announcement]
+    terms: [election, campaign, candidate, निवडणूक, निवडणुकी, उमेदवार, प्रचार, मतदान]
+  Interviews:
+    search_phrases: [Eknath Shinde exclusive interview, Eknath Shinde latest interview]
+    terms: [interview, मुलाखत]

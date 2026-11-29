@@ -1,0 +1,132 @@
+ai:
+  # Which AI service writes the classifications and scripts: gemini or claude.
+  provider: gemini
+  # Safety cap: maximum number of new stories sent to the AI in one run.
+  max_stories_per_run: 60
+
+# Google Gemini. Needs GEMINI_API_KEY in .env (create it in Google AI Studio).
+gemini:
+  # Current stable Flash model per Google's model list (Nov 2026). Other options
+  # listed there include gemini-4-hydrogen (newer Flash-class) and gemini-4-carbon (Pro-class).
+  model: gemini-3.8-flash
+  max_output_tokens: 16000
+  timeout_seconds: 180
+  # Optional: low | medium | high. Leave empty to use the model's default thinking.
+  thinking_level:
+
+# Anthropic Claude (alternative). Needs ANTHROPIC_API_KEY in .env.
+claude:
+  model: claude-opus-5-5
+  # low | medium | high. Higher is more careful but costs more.
+  effort: medium
+
+script:
+  language: Marathi
+  # Target length of the voice-over. The client brief asks for about 100 words.
+  # About 130-150 words are needed for a full 60-second narration.
+  target_word_count: 100
+  word_tolerance: 25
+  # Speaking pace used to estimate narration duration.
+  words_per_minute: 130
+  # Folder with one file of reference scripts per category (config/style_examples/<key>.md).
+  # The AI copies the tone, structure and vocabulary of these examples.
+  style_examples_dir: style_examples
+  # Voice and point of view of every script.
+  voice: >
+    Written for the social media team of Eknath Shinde and Shiv Sena. The narrator is a
+    proud supporter who speaks directly to the viewer in colloquial, energetic Marathi.
+    He refers to Eknath Shinde as "शिंदे साहेब", "उपमुख्यमंत्री एकनाथजी शिंदे" or
+    "आपले भाई", and to the state government as "शिवसेना-महायुती सरकार".
+
+collection:
+  # Ignore stories older than this many hours.
+  max_age_hours: 72
+  request_timeout_seconds: 20
+  retries: 3
+
+# The six editorial types, taken from the client's reference reel sheets.
+# key: internal id, also the style example file name.
+# column: Excel column title. definition: guidance given to the AI.
+categories:
+  - key: controversy_criticism
+    column: Controversy / Criticism Script
+    sheet_name: Controversy criticsm
+    definition: >
+      वादग्रस्त विषय आणि टीका. The story is about a controversy, allegation, attack or
+      public criticism: opponents criticising Shinde, Shiv Sena or Mahayuti, or
+      Mahayuti leaders criticising opponents. There must be an explicit criticism or
+      allegation in the text.
+  - key: heroic
+    column: Heroic Script
+    sheet_name: HEroic
+    definition: >
+      हिरॉईक. A person (usually Eknath Shinde or a Mahayuti leader) acts bravely, rushes
+      to a disaster or accident site, rescues or helps people, or keeps a promise
+      through decisive action. The action itself must be described in the text.
+  - key: family_emotional
+    column: Family & Emotional Script
+    sheet_name: Family and emotinal
+    definition: >
+      कौटुंबिक आणि भावनिक. A strong human or emotional story: a family helped in
+      hardship, gratitude, grief, hope, a personal bond with a leader. Name the emotion.
+  - key: farmers_women
+    column: Farmers & Women Script
+    sheet_name: Shetkari ani mahila
+    definition: >
+      शेतकरी आणि महिला. The story is mainly about farmers or women: drought or crop
+      relief, compensation, loans, farm markets, Ladki Bahin, women's safety,
+      self-help groups, women's employment or achievements.
+  - key: schemes_development
+    column: Schemes & Development Script
+    sheet_name: Yojna ani developement schemes
+    definition: >
+      सरकारी योजना आणि पायाभूत सुविधा. A government scheme, welfare decision, grant,
+      or infrastructure and development project (metro, highway, housing, water),
+      including approvals, inaugurations, bhoomipujan and progress.
+  - key: modi_amit_shah
+    column: Modi & Amit Shah Script
+    sheet_name: MOdi and Amit shah
+    definition: >
+      Prime Minister Narendra Modi or Union Home Minister Amit Shah is a central subject
+      of the story, not just a passing mention.
+
+# Pro / Anti stance is judged toward these entities.
+stance:
+  favoured_entities:
+    - Eknath Shinde
+    - Shiv Sena (Shinde)
+    - BJP
+    - Mahayuti alliance (BJP, Shiv Sena, NCP Ajit Pawar)
+  rule: >
+    pro: the story is in favour of the favoured entities (praise, achievement, good
+    news credited to them, or criticism of their opponents).
+    anti: the story is against them (criticism, allegation, failure or bad news
+    attributed to them).
+    neutral: plain reporting with no clear favour either way.
+
+# Daily job (run.py daily), started by Windows Task Scheduler every morning.
+daily:
+  # Time the scheduled task starts (24-hour, computer's local time). The 10 scripts
+  # are in the Google Sheet well before 7:00.
+  start_time: "06:00"
+  # Number of scripts delivered each day.
+  scripts_per_day: 10
+  # Only stories published within this many hours are used, so scripts stay fresh.
+  max_story_age_hours: 36
+  # The AI processes stories in batches until there are enough scripts,
+  # but never more than this many stories in one day (cost cap).
+  batch_size: 12
+  max_stories_per_day: 60
+  # Give a second script from the same story only if there are not
+  # enough different stories.
+  one_script_per_story: true
+
+# Google Sheet that receives the daily scripts.
+google_sheet:
+  enabled: true
+  # The sheet's link or its ID (the long code in the link).
+  spreadsheet: ""
+  # Google service account key file, relative to the config folder.
+  credentials_file: google_service_account.json
+  scripts_tab: Daily Scripts
+  log_tab: Run Log

@@ -1,0 +1,61 @@
+# Where news is collected from.
+# type: rss        -> public RSS feeds of a news website
+# type: instagram  -> Instagram account via the official Meta Graph API (needs .env values)
+# enabled: false   -> skip this source
+
+sources:
+  - id: abp_majha
+    name: ABP Majha
+    type: rss
+    language: mr
+    enabled: true
+    feeds:
+      - https://marathi.abplive.com/news/maharashtra/feed
+      - https://marathi.abplive.com/news/politics/feed
+      - https://marathi.abplive.com/news/mumbai/feed
+      - https://marathi.abplive.com/news/thane/feed
+      - https://marathi.abplive.com/agriculture/feed
+      - https://marathi.abplive.com/elections/feed
+      - https://marathi.abplive.com/latest-news/feed
+
+  - id: tv9_marathi
+    name: TV9 Marathi
+    type: rss
+    language: mr
+    enabled: true
+    feeds:
+      - https://www.tv9marathi.com/maharashtra/feed
+      - https://www.tv9marathi.com/politics/feed
+      - https://www.tv9marathi.com/mumbai/feed
+      - https://www.tv9marathi.com/agriculture/feed
+      - https://www.tv9marathi.com/elections/feed
+
+  # Lokmat's RSS feeds carry only a one-line summary and several were days old
+  # (checked 22 Nov 2026), so Lokmat is read from its live sitemap of the latest
+  # ~100 articles. Each new article page is read once for its full text.
+  - id: lokmat
+    name: Lokmat
+    type: sitemap
+    language: mr
+    enabled: true
+    sitemap: https://www.lokmat.com/sitemap.xml
+    # Sections (first part of the article URL) that are never relevant.
+    skip_sections: [filmy, sakhi, cricket, sports, photos, videos, auto, astro,
+                    bhakti, lifestyle, health, tech, social-viral, business,
+                    international, jobs, education, travel, food, web-stories]
+    max_articles_per_run: 60
+    delay_seconds: 1.0
+
+  - id: ig_bjp4maharashtra
+    name: bjp4maharashtra (Instagram)
+    type: instagram
+    username: bjp4maharashtra
+    language: mr
+    enabled: true
+
+  - id: ig_mieknathshinde_fanclub
+    name: mieknathshinde.fanclub (Instagram)
+    type: instagram
+    username: mieknathshinde.fanclub
+    language: mr
+    enabled: true
