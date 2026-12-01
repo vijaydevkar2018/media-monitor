@@ -14,13 +14,13 @@ import gspread
 from .config import CONFIG_DIR
 
 SCRIPT_HEADERS = [
-    "Date", "#", "Type", "Thumbnail title", "Voice-over script", "Visual notes",
+    "Run", "#", "Type", "Thumbnail title", "Voice-over script", "Visual notes",
     "Words", "Est. seconds", "Stance", "Headline", "Source", "Source URL",
     "Published (IST)", "Summary", "Evidence", "Needs fact check", "Risk flags",
     "Story ID", "Script ID", "Review status", "Reviewer", "Reviewer notes",
 ]
 LOG_HEADERS = [
-    "Date", "Started (IST)", "Finished (IST)", "Status", "New stories",
+    "Run", "Started (IST)", "Finished (IST)", "Status", "New stories",
     "Stories analysed", "Scripts sent", "Notes",
 ]
 

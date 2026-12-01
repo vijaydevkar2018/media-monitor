@@ -92,24 +92,26 @@ Stories whose AI call failed are retried on the next run.
 To run automatically, add `run.bat` to Windows Task Scheduler, for example every
 3 hours.
 
-## Daily scripts in Google Sheets
+## Scripts in Google Sheets, three times a day
 
-Every morning at 06:00 India time, GitHub Actions runs `run.py daily` on GitHub's
-servers, so no computer needs to be on (see "Running in the cloud" below):
+At 09:00, 14:00 and 18:00 India time, GitHub Actions runs `run.py daily` on GitHub's
+servers, so no computer needs to be on (see "Running in the cloud" below). Each run:
 
 1. Collects the latest news from all sources.
 2. Writes scripts, 12 stories at a time, using only stories from the last 36 hours,
-   until there are enough fresh scripts (at most 60 stories a day).
+   until there are enough fresh scripts (at most 60 stories a run). Only scripts
+   written with the current prompt and brief are used.
 3. Picks exactly 10 scripts: one per story, spread across the six types, highest
-   confidence first. Scripts already delivered on earlier days are never repeated.
+   confidence first, within the word limit. A script or story delivered in an
+   earlier run is never delivered again.
 4. Adds them to the top of the "Daily Scripts" tab of the Google Sheet, numbered 1-10
-   with the date, and adds a line to the "Run Log" tab.
-5. Saves the same 10 scripts to `output/daily_scripts_<date>.xlsx` as a backup.
+   with the run's date and time, and adds a line to the "Run Log" tab.
+5. Saves the same 10 scripts to `output/scripts_<date>_<time>.xlsx` as a backup.
 
 If fewer than 10 fresh scripts exist (a quiet news day), it delivers what it has and
 the Run Log says so. If the Google Sheet cannot be reached, the scripts are kept for
-the next run and the Excel backup is still written. A second run on the same day is
-skipped; `run.py daily --force` runs it again. All of these numbers are in the `daily:` section of
+the next run and the Excel backup is still written. A second start for the same run
+time is skipped; `run.py daily --force` runs it again. All of these numbers are in the `daily:` section of
 `config/settings.yaml`.
 
 ### Google Sheet setup (once)
@@ -133,9 +135,9 @@ Keep the JSON key private: anyone with it can edit the sheets shared with it.
 
 ### Running in the cloud (GitHub Actions)
 
-The file `.github/workflows/daily.yml` tells GitHub to run the daily job at 06:00
-India time (00:30 UTC), with a second try at 06:45 that does nothing if 06:00 already
-delivered. GitHub can start scheduled runs 5 to 30 minutes late when it is busy.
+The file `.github/workflows/daily.yml` tells GitHub to run the job at 09:00, 14:00 and
+18:00 India time, each with a second try 40 minutes later that does nothing if the
+first one delivered. GitHub can start scheduled runs 5 to 30 minutes late when it is busy.
 
 1. Put this `media_monitor` folder in a **private** GitHub repository.
 2. In the repository, open Settings > Secrets and variables > Actions and add three
@@ -180,8 +182,10 @@ written from that response's side.
   "Eknath Shinde Keywords.xlsx", with Marathi equivalents of the English phrases.
 - `config/style_examples/` holds the reference scripts for each type.
 - `config/settings.yaml` sets the model, effort, script length, speaking pace, category
-  definitions and stance rule. The script length defaults to 100 words, which is about
-  45 seconds. Set `target_word_count: 140` for a full 60 seconds.
+  definitions and stance rule. The script length is 50 to 90 words
+  (`min_words`, `max_words`), a 60-second reel.
+- `config/script_brief.md` is the client's style brief: hook, dialogue style, call to
+  action and what to avoid. The AI follows it for every script.
 
 ## Instagram setup (optional)
 

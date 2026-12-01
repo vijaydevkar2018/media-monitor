@@ -1,7 +1,9 @@
-"""The daily job: collect news, write scripts until there are enough, pick exactly
+"""The scheduled job: collect news, write scripts until there are enough, pick exactly
 the configured number (10) and deliver them to the Google Sheet and an Excel file.
 
-Run by Windows Task Scheduler every morning (see setup_daily_task.ps1)."""
+It runs several times a day (daily: run_times in settings.yaml, India time), started
+by GitHub Actions (.github/workflows/daily.yml). Each run time is a "slot": a slot is
+delivered once, and a script is never delivered twice."""
 from __future__ import annotations
 
 import json
@@ -12,7 +14,8 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from .export import _ist, _write_sheet
+from .ai import PROMPT_VERSION
+from .export import IST, _ist, _write_sheet
 from .gsheet import SCRIPT_HEADERS, SheetError, SheetWriter
 from .pipeline import collect_all
 from .providers.base import AuthError
@@ -21,6 +24,20 @@ from .store import Store
 # Types already picked count against a candidate, so the day's scripts spread
 # across the six types instead of all being the same type.
 VARIETY_PENALTY = 0.15
+# Scripts outside the word limits are used only when nothing better is left.
+LENGTH_PENALTY = 0.5
+
+
+def current_slot(times: list[str], now: datetime | None = None) -> tuple[str, str]:
+    """The run this moment belongs to: the latest run time that has passed today
+    (India time), or the last run time of yesterday before the first one.
+    A late start (GitHub can be 5 to 30 minutes late) still counts as its run time."""
+    now = (now or datetime.now(timezone.utc)).astimezone(IST)
+    slots = sorted(times)
+    passed = [t for t in slots if t <= now.strftime("%H:%M")]
+    if passed:
+        return now.date().isoformat(), passed[-1]
+    return (now.date() - timedelta(days=1)).isoformat(), slots[-1]
 
 
 @dataclass
@@ -33,7 +50,8 @@ class Candidate:
 
     @property
     def score(self) -> float:
-        return float(self.row["confidence"] or 0)
+        penalty = LENGTH_PENALTY if self.row["status"] == "length_warning" else 0.0
+        return float(self.row["confidence"] or 0) - penalty
 
 
 def candidate_scripts(store: Store, cutoff_iso: str, one_per_story: bool) -> list[Candidate]:
@@ -44,7 +62,7 @@ def candidate_scripts(store: Store, cutoff_iso: str, one_per_story: bool) -> lis
             JOIN stories s2 ON s2.id = sc2.story_id WHERE sc2.sent_date IS NOT NULL)"""
     rows = store.query(
         f"""SELECT sc.id AS script_id, sc.story_id, sc.category_key, sc.thumbnail_title,
-                   sc.text, sc.visual_notes, sc.word_count, sc.est_duration_sec,
+                   sc.text, sc.visual_notes, sc.word_count, sc.est_duration_sec, sc.status,
                    s.headline, s.source_name, s.url, s.published_at, s.story_group_id,
                    a.stance, a.summary, a.needs_fact_check, a.risk_flags,
                    c.confidence, c.rationale, c.evidence_quote
@@ -55,10 +73,10 @@ def candidate_scripts(store: Store, cutoff_iso: str, one_per_story: bool) -> lis
                    ON c.story_id = sc.story_id AND c.category_key = sc.category_key
             WHERE sc.status != 'superseded' AND sc.sent_date IS NULL
               AND s.ai_status = 'done' AND a.relevant = 1
-              AND a.script_skipped_reason IS NULL
+              AND a.script_skipped_reason IS NULL AND a.prompt_version = ?
               AND COALESCE(s.published_at, s.captured_at) >= ? {sent_groups}
             ORDER BY s.published_at DESC""",
-        (cutoff_iso,),
+        (PROMPT_VERSION, cutoff_iso),
     )
     return [Candidate(dict(r)) for r in rows]
 
@@ -92,13 +110,13 @@ def _fresh_pending(store: Store, cutoff_iso: str, limit: int):
     )
 
 
-def _rows(picked: list[Candidate], run_date: str, cat_label: dict) -> list[list]:
+def _rows(picked: list[Candidate], run_label: str, cat_label: dict) -> list[list]:
     rows = []
     for i, c in enumerate(picked, 1):
         r = c.row
         evidence = f"{r['rationale'] or ''} | \"{r['evidence_quote'] or ''}\"".strip(" |")
         rows.append([
-            run_date, i, cat_label.get(r["category_key"], r["category_key"]),
+            run_label, i, cat_label.get(r["category_key"], r["category_key"]),
             r["thumbnail_title"] or "", r["text"], r["visual_notes"] or "",
             r["word_count"], r["est_duration_sec"], (r["stance"] or "").capitalize(),
             r["headline"], r["source_name"], r["url"], _ist(r["published_at"]),
@@ -109,7 +127,7 @@ def _rows(picked: list[Candidate], run_date: str, cat_label: dict) -> list[list]
     return rows
 
 
-def _save_excel(rows: list[list], out_dir: Path, run_date: str) -> Path:
+def _save_excel(rows: list[list], out_dir: Path, name: str) -> Path:
     wb = Workbook()
     ws = wb.active
     ws.title = "Daily Scripts"
@@ -120,34 +138,39 @@ def _save_excel(rows: list[list], out_dir: Path, run_date: str) -> Path:
     _write_sheet(ws, columns, rows, wrap_cols=wrap,
                  link_cols={SCRIPT_HEADERS.index("Source URL") + 1})
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"daily_scripts_{run_date}.xlsx"
-    if path.exists():  # a forced second run on the same day keeps the first file
-        path = out_dir / f"daily_scripts_{run_date}_{datetime.now().strftime('%H%M')}.xlsx"
+    path = out_dir / f"scripts_{name}.xlsx"
+    if path.exists():  # a forced repeat run keeps the first file
+        path = out_dir / f"scripts_{name}_rerun_{datetime.now().strftime('%H%M%S')}.xlsx"
     wb.save(path)
     return path
 
 
 def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
-              http_client=None, sheet_client=None) -> str:
-    """Runs the whole daily job. Returns the final status: ok, short, failed or skipped."""
+              http_client=None, sheet_client=None, slot: str | None = None,
+              now: datetime | None = None) -> str:
+    """Runs one scheduled delivery. Returns the final status: ok, short, failed or skipped."""
     d = cfg.settings["daily"]
-    need = int(d.get("scripts_per_day", 10))
+    need = int(d.get("scripts_per_run", 10))
     one_per_story = bool(d.get("one_script_per_story", True))
-    now_local = datetime.now().astimezone()
-    run_date = now_local.date().isoformat()
+    run_date, auto_slot = current_slot(d.get("run_times", ["09:00", "14:00", "18:00"]), now)
+    slot = slot or auto_slot
+    run_label = f"{run_date} {slot}"
 
-    done_today = store.query(
-        "SELECT 1 FROM daily_runs WHERE run_date = ? AND status IN ('ok', 'short')",
-        (run_date,),
+    done = store.query(
+        "SELECT 1 FROM daily_runs WHERE run_date = ? AND slot = ? "
+        "AND status IN ('ok', 'short')",
+        (run_date, slot),
     )
-    if done_today and not force:
-        log(f"Today's scripts ({run_date}) were already delivered. Use --force to run again.")
+    if done and not force:
+        log(f"The {slot} scripts of {run_date} were already delivered. "
+            "Use --force to run again.")
         return "skipped"
 
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     run_id = store.conn.execute(
-        "INSERT INTO daily_runs (run_date, started_at, status) VALUES (?, ?, 'running')",
-        (run_date, started),
+        "INSERT INTO daily_runs (run_date, slot, started_at, status) "
+        "VALUES (?, ?, ?, 'running')",
+        (run_date, slot, started),
     ).lastrowid
     store.conn.commit()
     notes: list[str] = []
@@ -163,7 +186,7 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
         cutoff = (datetime.now(timezone.utc)
                   - timedelta(hours=float(d.get("max_story_age_hours", 36)))
                   ).isoformat(timespec="seconds")
-        max_stories = int(d.get("max_stories_per_day", 60))
+        max_stories = int(d.get("max_stories_per_run", 60))
         batch_size = int(d.get("batch_size", 12))
         analyzer = None
         while analysed < max_stories:
@@ -189,10 +212,10 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
             notes.append(f"only {len(picked)} fresh scripts available (stories analysed: "
                          f"{analysed}, cap {max_stories})")
         cat_label = {c["key"]: c["column"].replace(" Script", "") for c in cfg.categories}
-        rows = _rows(picked, run_date, cat_label)
+        rows = _rows(picked, run_label, cat_label)
 
         # 4. Deliver: Excel backup always, Google Sheet when configured.
-        excel_path = str(_save_excel(rows, out_dir, run_date))
+        excel_path = str(_save_excel(rows, out_dir, f"{run_date}_{slot.replace(':', '')}"))
         sheet_ok = False
         if cfg.settings.get("google_sheet", {}).get("enabled", False):
             try:
@@ -208,7 +231,7 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
             for pos, c in enumerate(picked, 1):
                 store.conn.execute(
                     "UPDATE scripts SET sent_date = ?, sent_position = ? WHERE id = ?",
-                    (run_date, pos, c.row["script_id"]),
+                    (run_label, pos, c.row["script_id"]),
                 )
             store.conn.commit()
             status = "ok" if len(picked) == need else "short"
@@ -232,13 +255,13 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
         if cfg.settings.get("google_sheet", {}).get("enabled", False):
             try:
                 SheetWriter(cfg.settings["google_sheet"], client=sheet_client).add_log([
-                    run_date, _ist(started), _ist(finished), status, new_stories,
+                    run_label, _ist(started), _ist(finished), status, new_stories,
                     analysed, len(picked) if status != "failed" else 0, "; ".join(notes),
                 ])
             except Exception:
                 pass  # the log in the database and the console output remain
 
-    log(f"Daily run {run_date}: {status}. {len(picked)} scripts. {sheet_status}")
+    log(f"Run {run_label}: {status}. {len(picked)} scripts. {sheet_status}")
     if excel_path:
         log(f"Excel copy: {excel_path}")
     for n in notes:

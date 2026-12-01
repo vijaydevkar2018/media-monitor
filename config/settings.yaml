@@ -22,12 +22,14 @@ claude:
 
 script:
   language: Marathi
-  # Target length of the voice-over. The client brief asks for about 100 words.
-  # About 130-150 words are needed for a full 60-second narration.
-  target_word_count: 100
-  word_tolerance: 25
-  # Speaking pace used to estimate narration duration.
-  words_per_minute: 130
+  # Length of the voice-over in spoken words. The client brief: a 60-second reel,
+  # at most 80 to 90 words, fewer is fine. [Sound / action cues] are not counted.
+  min_words: 50
+  max_words: 90
+  # Speaking pace used to estimate narration duration (90 words = 60 seconds).
+  words_per_minute: 90
+  # The client's style brief (hook, dialogue style, call to action), in config/.
+  brief_file: script_brief.md
   # Folder with one file of reference scripts per category (config/style_examples/<key>.md).
   # The AI copies the tone, structure and vocabulary of these examples.
   style_examples_dir: style_examples
@@ -106,17 +108,18 @@ stance:
 
 # Daily job (run.py daily), started by Windows Task Scheduler every morning.
 daily:
-  # Time the scheduled task starts (24-hour, computer's local time). The 10 scripts
-  # are in the Google Sheet well before 7:00.
-  start_time: "06:00"
-  # Number of scripts delivered each day.
-  scripts_per_day: 10
+  # Run times, India time, 24-hour. Each run delivers its own scripts_per_run
+  # scripts. GitHub starts the runs (.github/workflows/daily.yml): if you change these
+  # times, change the cron lines there too (they are in UTC = India time - 5:30).
+  run_times: ["09:00", "14:00", "18:00"]
+  # Number of scripts delivered in each run. A script is never delivered twice.
+  scripts_per_run: 10
   # Only stories published within this many hours are used, so scripts stay fresh.
   max_story_age_hours: 36
   # The AI processes stories in batches until there are enough scripts,
-  # but never more than this many stories in one day (cost cap).
+  # but never more than this many stories in one run (cost cap).
   batch_size: 12
-  max_stories_per_day: 60
+  max_stories_per_run: 60
   # Give a second script from the same story only if there are not
   # enough different stories.
   one_script_per_story: true

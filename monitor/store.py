@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS collection_runs (
 CREATE TABLE IF NOT EXISTS daily_runs (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     run_date         TEXT NOT NULL,
+    -- scheduled run time, for example 09:00 (several runs a day)
+    slot             TEXT,
     started_at       TEXT NOT NULL,
     finished_at      TEXT,
     -- running | ok | short | failed
@@ -144,6 +146,7 @@ class Store:
                         # Date the script was delivered by the daily job, and its number.
                         ("sent_date", "TEXT"), ("sent_position", "INTEGER")],
             "analyses": [("mahayuti_response", "INTEGER"), ("script_skipped_reason", "TEXT")],
+            "daily_runs": [("slot", "TEXT")],
         }
         for table, cols in added.items():
             existing = {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}

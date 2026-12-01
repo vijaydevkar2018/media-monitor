@@ -5,7 +5,8 @@
     python run.py analyze      classify and write scripts for waiting stories
     python run.py export       write the Excel workbook
     python run.py status       show counts per status
-    python run.py daily        the daily job: deliver 10 scripts to the Google Sheet
+    python run.py daily        scheduled job: deliver 10 scripts to the Google Sheet
+                               (--slot 14:00 picks the run time, default: the latest)
     python run.py sheet-test   check the Google Sheet connection
 """
 from __future__ import annotations
@@ -29,6 +30,7 @@ def main() -> int:
                                  "daily", "sheet-test"])
     parser.add_argument("--force", action="store_true",
                         help="daily: run again even if today's scripts were delivered")
+    parser.add_argument("--slot", help="daily: run time to deliver, for example 09:00")
     parser.add_argument("--limit", type=int, help="max stories to analyse this run")
     parser.add_argument("--source", help="analyse only stories from this source id, "
                         "for example lokmat, abp_majha or tv9_marathi")
@@ -42,7 +44,7 @@ def main() -> int:
 
     if args.command == "daily":
         from monitor.daily import run_daily
-        status = run_daily(cfg, store, OUTPUT_DIR, force=args.force)
+        status = run_daily(cfg, store, OUTPUT_DIR, force=args.force, slot=args.slot)
         return 0 if status in ("ok", "short", "skipped") else 1
 
     if args.command == "sheet-test":
