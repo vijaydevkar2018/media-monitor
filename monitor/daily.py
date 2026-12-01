@@ -158,7 +158,7 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
 
     done = store.query(
         "SELECT 1 FROM daily_runs WHERE run_date = ? AND slot = ? "
-        "AND status IN ('ok', 'short')",
+        "AND status IN ('ok', 'short') AND scripts_sent > 0",
         (run_date, slot),
     )
     if done and not force:
@@ -234,10 +234,11 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
                     (run_label, pos, c.row["script_id"]),
                 )
             store.conn.commit()
-            status = "ok" if len(picked) == need else "short"
+            # 0 scripts counts as failed, so the next start for this run time tries again.
+            status = "ok" if len(picked) == need else "short" if picked else "failed"
         else:
             status = "failed"  # not marked as sent, so the next run delivers them
-    except AuthError as exc:
+    except AuthError as exc:  # bad key, no credit or no quota: stop at once
         notes.append(str(exc))
     except Exception as exc:
         notes.append(f"{type(exc).__name__}: {exc}")

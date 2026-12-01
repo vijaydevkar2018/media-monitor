@@ -51,6 +51,10 @@ class GeminiProvider:
             msg = f"{exc.code}: {exc.message}"
             if exc.code in (401, 403) or "API key" in str(exc.message):
                 raise AuthError(f"Gemini rejected the API key ({msg})") from exc
+            if exc.code == 402:  # no credit left: every further call would fail too
+                raise AuthError(f"Gemini billing: no credit left ({msg})") from exc
+            if exc.code == 429:  # still over the quota after the automatic retries
+                raise AuthError(f"Gemini quota reached ({msg})") from exc
             return ProviderResult(status="error", model=self.model, error=msg)
         except errors.APIError as exc:  # server errors after retries
             return ProviderResult(status="error", model=self.model,

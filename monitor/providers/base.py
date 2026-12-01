@@ -6,7 +6,8 @@ from typing import Any
 
 
 class AuthError(Exception):
-    """The API key is missing or was rejected. Stops the whole run."""
+    """The API key is missing or rejected, or there is no credit or quota left.
+    Stops the whole run."""
 
 
 @dataclass
