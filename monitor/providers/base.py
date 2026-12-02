@@ -21,6 +21,8 @@ class ProviderResult:
     cached_tokens: int | None = None
     stop_reason: str | None = None
     error: str | None = None
+    # Web pages Google Search used (web_search mode): list of {"title", "url"}.
+    sources: list | None = None
 
 
 def inline_refs(schema: dict) -> dict:

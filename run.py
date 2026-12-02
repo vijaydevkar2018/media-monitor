@@ -8,6 +8,7 @@
     python run.py daily        scheduled job: deliver 10 scripts to the Google Sheet
                                (--slot 14:00 picks the run time, default: the latest)
     python run.py sheet-test   check the Google Sheet connection
+    python run.py topic "..."  10 scripts on a trending topic, saved to the Google Sheet
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Media monitoring pipeline")
     parser.add_argument("command", nargs="?", default="all",
                         choices=["all", "collect", "analyze", "export", "status",
-                                 "daily", "sheet-test"])
+                                 "daily", "sheet-test", "topic"])
+    parser.add_argument("topic", nargs="?", help="topic: the trending topic")
     parser.add_argument("--force", action="store_true",
                         help="daily: run again even if today's scripts were delivered")
     parser.add_argument("--slot", help="daily: run time to deliver, for example 09:00")
@@ -46,6 +48,30 @@ def main() -> int:
         from monitor.daily import run_daily
         status = run_daily(cfg, store, OUTPUT_DIR, force=args.force, slot=args.slot)
         return 0 if status in ("ok", "short", "skipped") else 1
+
+    if args.command == "topic":
+        from monitor.gsheet import SheetWriter
+        from monitor.topic import generate_topic_scripts, topic_rows
+        if not args.topic:
+            print('Give the topic, for example: run.py topic "Delimitation bill"')
+            return 1
+        try:
+            run = generate_topic_scripts(cfg, store, args.topic)
+        except AuthError as exc:
+            print(exc)
+            return 1
+        for s in run.scripts:
+            print(f"\n#{s['position']} {s['type']} ({s['word_count']} words) - {s['angle']}")
+            print(f"Thumbnail: {s['thumbnail_title']}\n{s['text']}\nSources: {s['sources']}")
+        for n in run.notes:
+            print(f"Note: {n}")
+        if run.scripts and cfg.settings.get("google_sheet", {}).get("enabled"):
+            try:
+                SheetWriter(cfg.settings["google_sheet"]).add_topic_scripts(topic_rows(run))
+                print("Saved to the 'Topic Scripts' tab.")
+            except Exception as exc:
+                print(f"Not saved to the Google Sheet: {exc}")
+        return 0 if run.scripts else 1
 
     if args.command == "sheet-test":
         from monitor.gsheet import SCRIPT_HEADERS, SheetWriter

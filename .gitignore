@@ -4,3 +4,5 @@ data/
 output/
 __pycache__/
 config/google_service_account.json
+.streamlit/secrets.toml
+dashboard/.streamlit/secrets.toml

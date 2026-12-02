@@ -1,0 +1,12 @@
+# Packages for the admin dashboard on Streamlit Community Cloud.
+streamlit>=1.40,<2
+pandas>=2.0
+google-genai>=2.33,<3
+feedparser>=6.0
+requests>=2.32
+beautifulsoup4>=4.12
+openpyxl>=3.1
+PyYAML>=6.0
+python-dotenv>=1.0
+gspread>=6.2
+google-auth>=2.0

@@ -19,6 +19,12 @@ SCRIPT_HEADERS = [
     "Published (IST)", "Summary", "Evidence", "Needs fact check", "Risk flags",
     "Story ID", "Script ID", "Review status", "Reviewer", "Reviewer notes",
 ]
+TOPIC_HEADERS = [
+    "Generated (IST)", "Topic", "#", "Type", "Angle", "Thumbnail title",
+    "Voice-over script", "Visual notes", "Words", "Est. seconds", "Sources",
+    "Facts used", "Stance", "Needs fact check", "Risk flags", "Review status",
+    "Reviewer", "Reviewer notes",
+]
 LOG_HEADERS = [
     "Run", "Started (IST)", "Finished (IST)", "Status", "New stories",
     "Stories analysed", "Scripts sent", "Notes",
@@ -87,6 +93,24 @@ class SheetWriter:
         if rows:
             ws = self._tab(self.cfg.get("scripts_tab", "Daily Scripts"), SCRIPT_HEADERS)
             ws.insert_rows(rows, row=2)
+
+    def add_topic_scripts(self, rows: list[list]) -> None:
+        """Trending-topic scripts from the dashboard, newest on top."""
+        if rows:
+            ws = self._tab(self.cfg.get("topic_tab", "Topic Scripts"), TOPIC_HEADERS)
+            ws.insert_rows(rows, row=2)
+
+    def read_tab(self, title: str) -> list[dict]:
+        """All rows of a tab as dicts keyed by the header row ([] if the tab is missing)."""
+        try:
+            values = self.book.worksheet(title).get_all_values()
+        except gspread.exceptions.WorksheetNotFound:
+            return []
+        if not values:
+            return []
+        head = values[0]
+        return [dict(zip(head, row + [""] * (len(head) - len(row)))) for row in values[1:]
+                if any(cell.strip() for cell in row)]
 
     def add_log(self, row: list) -> None:
         ws = self._tab(self.cfg.get("log_tab", "Run Log"), LOG_HEADERS)

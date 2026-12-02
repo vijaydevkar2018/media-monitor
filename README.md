@@ -155,6 +155,36 @@ Local runs use `data/monitor.db`, which stays on your computer and is separate f
 the cloud. `setup_daily_task.ps1` (a Windows Task Scheduler alternative) is no longer
 needed; do not use both, or the sheet gets two sets of scripts a day.
 
+## Admin dashboard
+
+`dashboard/streamlit_app.py` is a web page for the admin:
+
+- **Scripts tab.** All scripts from the Google Sheet (scheduled runs and trending
+  topics), filtered by dates, type, trending topic, run time and a text search. Each
+  script has a copy button and its sources. The filtered list downloads as CSV.
+- **Generate from a trending topic.** The admin types any topic and clicks Generate.
+  The AI (1) picks the collected stories about it from the last 4 days, (2) searches
+  the web with Google Search for current facts, and (3) writes 10 scripts in the same
+  style and with the same accuracy rules as the scheduled scripts. They are saved to
+  the "Topic Scripts" tab with their source links. The same is available on the
+  command line: `run.py topic "Delimitation bill"`. Settings: `topic:` in settings.yaml.
+
+It is hosted free on Streamlit Community Cloud (share.streamlit.io), from this GitHub
+repository: main file `dashboard/streamlit_app.py`, packages in
+`dashboard/requirements.txt`. Its secrets (app Settings > Secrets) are:
+
+```toml
+GEMINI_API_KEY = "..."
+GOOGLE_SHEET_URL = "https://docs.google.com/spreadsheets/d/..."
+ADMIN_PASSWORD = "a password for the admin"
+GOOGLE_SERVICE_ACCOUNT_JSON = '''
+{ the whole content of the Google key file }
+'''
+```
+
+To run it on your computer: `.venv\Scripts\streamlit run dashboard/streamlit_app.py`
+(it uses `.env` and `config/google_service_account.json`).
+
 ## Rule: no scripts for unanswered attacks
 
 When a story is critical of Shinde, Shiv Sena, BJP or Mahayuti and reports no response

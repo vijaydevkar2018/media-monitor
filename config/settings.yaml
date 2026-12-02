@@ -133,3 +133,16 @@ google_sheet:
   credentials_file: google_service_account.json
   scripts_tab: Daily Scripts
   log_tab: Run Log
+  topic_tab: Topic Scripts
+
+# Scripts on a trending topic, from the admin dashboard (or: run.py topic "...").
+topic:
+  scripts: 10
+  # Collected stories from this many hours back are searched for the topic.
+  lookback_hours: 96
+  max_headlines: 400
+  # At most this many collected stories are given to the writer.
+  max_news_items: 8
+  # Also search the web with Google Search for current facts (small extra cost).
+  web_research: true
+  max_output_tokens: 32000

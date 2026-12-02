@@ -14,7 +14,12 @@ BLOCKED = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"}
 
 
 class GeminiProvider:
-    def __init__(self, settings: dict, system_prompt: str, schema, http_client=None):
+    """schema=None returns plain text (result.parsed is the text).
+    web_search=True lets Gemini use Google Search; the pages it used are returned
+    in result.sources and cited as [W1], [W2]... in the text."""
+
+    def __init__(self, settings: dict, system_prompt: str, schema, http_client=None,
+                 web_search: bool = False, max_output_tokens: int | None = None):
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise AuthError("GEMINI_API_KEY is not set. Add it to .env.")
@@ -32,10 +37,14 @@ class GeminiProvider:
         self.client = genai.Client(api_key=api_key, http_options=http_options)
         config = dict(
             system_instruction=system_prompt,
-            response_mime_type="application/json",
-            response_json_schema=inline_refs(schema.model_json_schema()),
-            max_output_tokens=int(settings.get("max_output_tokens", 16000)),
+            max_output_tokens=int(max_output_tokens
+                                  or settings.get("max_output_tokens", 16000)),
         )
+        if schema is not None:
+            config["response_mime_type"] = "application/json"
+            config["response_json_schema"] = inline_refs(schema.model_json_schema())
+        if web_search:
+            config["tools"] = [types.Tool(google_search=types.GoogleSearch())]
         if settings.get("thinking_level"):
             config["thinking_config"] = types.ThinkingConfig(
                 thinking_level=settings["thinking_level"]
@@ -89,6 +98,13 @@ class GeminiProvider:
         if result.stop_reason == "MAX_TOKENS":
             result.error = "answer cut off (MAX_TOKENS)"
             return result
+        if self.schema is None:
+            text, result.sources = _with_citations(resp.candidates[0], resp.text or "")
+            if not text.strip():
+                result.error = "empty answer"
+                return result
+            result.parsed, result.status = text, "done"
+            return result
         try:
             result.parsed = self.schema.model_validate_json(resp.text or "")
         except ValidationError as exc:
@@ -96,3 +112,26 @@ class GeminiProvider:
             return result
         result.status = "done"
         return result
+
+
+def _with_citations(candidate, text: str) -> tuple[str, list]:
+    """Adds [W1], [W2]... after each sentence that Google Search grounded, and returns
+    the list of web pages ({"title", "url"}) those numbers refer to."""
+    meta = getattr(candidate, "grounding_metadata", None)
+    chunks = (getattr(meta, "grounding_chunks", None) or []) if meta else []
+    sources = []
+    for ch in chunks:
+        web = getattr(ch, "web", None)
+        sources.append({"title": (getattr(web, "title", "") or "") if web else "",
+                        "url": (getattr(web, "uri", "") or "") if web else ""})
+    inserts = []
+    for sup in (getattr(meta, "grounding_supports", None) or []) if meta else []:
+        seg = getattr(getattr(sup, "segment", None), "text", "") or ""
+        idx = [i for i in (getattr(sup, "grounding_chunk_indices", None) or [])
+               if i < len(sources)]
+        pos = text.find(seg) if seg else -1
+        if pos >= 0 and idx:
+            inserts.append((pos + len(seg), " [" + ", ".join(f"W{i + 1}" for i in idx) + "]"))
+    for pos, mark in sorted(inserts, reverse=True):
+        text = text[:pos] + mark + text[pos:]
+    return text, sources
