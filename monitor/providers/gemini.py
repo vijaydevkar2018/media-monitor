@@ -58,6 +58,8 @@ class GeminiProvider:
             )
         except errors.ClientError as exc:
             msg = f"{exc.code}: {exc.message}"
+            if exc.code in (402, 403) and "billing" in str(exc.message).lower():
+                raise AuthError(f"Gemini billing problem ({msg})") from exc
             if exc.code in (401, 403) or "API key" in str(exc.message):
                 raise AuthError(f"Gemini rejected the API key ({msg})") from exc
             if exc.code == 402:  # no credit left: every further call would fail too
