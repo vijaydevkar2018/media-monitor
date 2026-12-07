@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from .config import CONFIG_DIR
 
-PROMPT_VERSION = "v4-2026-12-01-client-brief"
+PROMPT_VERSION = "v5-2026-12-07-positive-only"
 
 
 def build_models(category_keys: list[str]):
@@ -35,6 +35,12 @@ def build_models(category_keys: list[str]):
         visual_notes: str = Field(
             description="One or two short Marathi footage/screen-text suggestions, "
             "or empty."
+        )
+        tone_toward_government: Literal["positive", "neutral", "negative"] = Field(
+            description="How the finished script makes Eknath Shinde, Shiv Sena and the "
+            "Shiv Sena-Mahayuti government look, from the first line to the last. "
+            "negative if any line repeats a complaint, protest, allegation or failure "
+            "against them. Use neutral when there is no script."
         )
 
     class StoryAnalysis(BaseModel):
@@ -94,8 +100,19 @@ scripts sound. Follow it closely.
 Rules that put the brief into practice:
 - The voice-over is {low} to {high} words long. Never more than {high} words.
   A sound, action or music cue in [square brackets] on the first line does not count.
-- First line: the hook. Prefer a negative hook taken from the {source} (a problem, an
-  injustice, an opponent's attack or taunt, a shocking number), then turn it around.
+- Positive only: every script makes Eknath Shinde, Shiv Sena and the
+  Shiv Sena-Mahayuti government look good, from the first line to the last. No line may
+  repeat or hint at a complaint, protest, allegation, demand, delay or failure against
+  them, or ask why the government did or did not do something.
+- Centre the script on Eknath Shinde ("शिंदे साहेब") and the "शिवसेना-महायुती सरकार".
+  Do not make another leader (a minister, MLA or local leader) the hero of the script:
+  describe their work as the work of the Shiv Sena-Mahayuti government, and name them
+  in one line at most. Exception: modi_amit_shah scripts centre on Modi and Amit Shah.
+  Credit Shinde personally only for what the {source} says he did or said.
+- First line: the hook. Prefer a negative hook taken from the {source}, aimed only at
+  the opposition (their attack, taunt, U-turn or past failure) or at a hardship that
+  the government is now solving, then turn it around. Never aim it at the
+  Shiv Sena-Mahayuti government or its leaders.
 - Mass-movie dialogue style: short lines, one idea per line, punchlines, "..." pauses
   and "!" for emphasis. Spoken village-and-city Marathi, no bookish words.
 - Last line: an interactive call to action that gives the viewer a reason to comment,
@@ -163,11 +180,12 @@ from the examples into a script. Every fact must come from the news item.
 
 ## Accuracy and limits (these override the style rules)
 {acc_head}
-- If the stance is anti and the story reports no response from Shinde, Shiv Sena, BJP
-  or another Mahayuti leader, still classify the story, but leave thumbnail_title,
-  voiceover and visual_notes empty for every category. Such stories get no script.
-- If the stance is anti and a Mahayuti response is reported, write the scripts from
-  that response's side, using only what the story reports them saying.
+- If the stance is anti (the story criticises Shinde, Shiv Sena, BJP or Mahayuti, or
+  reports a protest, complaint or demand against them), still classify the story, but
+  leave thumbnail_title, voiceover and visual_notes empty for every category, even if
+  a Mahayuti response is reported. Such stories get no script.
+- If no positive script is possible from the facts in a story, leave that category's
+  thumbnail_title, voiceover and visual_notes empty.
 {acc_tail}
 
 If the story fits none of the types and has no angle relevant to Shinde, Shiv Sena,
@@ -244,11 +262,11 @@ class Analyzer:
         low, high = word_limits(sc)
         clamp = lambda x: max(0.0, min(1.0, float(x)))  # noqa: E731
 
-        # Client rule: no script for a story against Mahayuti unless their response is
+        # Client rule: no script for a story against Mahayuti, even with a response
         # reported. The model is told this too; the check here enforces it.
         skip_reason = None
-        if result.relevant and result.stance == "anti" and not result.mahayuti_response_reported:
-            skip_reason = "Critical of Mahayuti, no Mahayuti response reported"
+        if result.relevant and result.stance == "anti":
+            skip_reason = "Critical of Mahayuti"
 
         categories, scripts, seen = [], [], set()
         for m in result.categories if result.relevant else []:
@@ -262,7 +280,8 @@ class Analyzer:
                 "evidence_quote": m.evidence_quote,
             })
             text = m.voiceover.strip()
-            if text and not skip_reason:
+            # Client rule: positive scripts only.
+            if text and not skip_reason and m.tone_toward_government == "positive":
                 wc = word_count(text)
                 scripts.append({
                     "category_key": m.category,

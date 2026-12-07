@@ -1,6 +1,6 @@
 # Runs the script job on GitHub's servers, so your computer does not need to be on.
 # Three times a day (09:00, 14:00 and 18:00 India time) it collects the news, writes
-# scripts with Gemini and adds 10 new scripts to the Google Sheet.
+# scripts with Gemini and adds 8 new scripts to the Google Sheet.
 # The database is saved back to this repository after each run.
 #
 # Secrets needed (Settings > Secrets and variables > Actions):

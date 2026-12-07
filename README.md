@@ -101,14 +101,14 @@ servers, so no computer needs to be on (see "Running in the cloud" below). Each 
 2. Writes scripts, 12 stories at a time, using only stories from the last 36 hours,
    until there are enough fresh scripts (at most 60 stories a run). Only scripts
    written with the current prompt and brief are used.
-3. Picks exactly 10 scripts: one per story, spread across the six types, highest
+3. Picks exactly 8 scripts: one per story, spread across the six types, highest
    confidence first, within the word limit. A script or story delivered in an
    earlier run is never delivered again.
-4. Adds them to the top of the "Daily Scripts" tab of the Google Sheet, numbered 1-10
+4. Adds them to the top of the "Daily Scripts" tab of the Google Sheet, numbered 1-8
    with the run's date and time, and adds a line to the "Run Log" tab.
-5. Saves the same 10 scripts to `output/scripts_<date>_<time>.xlsx` as a backup.
+5. Saves the same 8 scripts to `output/scripts_<date>_<time>.xlsx` as a backup.
 
-If fewer than 10 fresh scripts exist (a quiet news day), it delivers what it has and
+If fewer than 8 fresh scripts exist (a quiet news day), it delivers what it has and
 the Run Log says so. If the Google Sheet cannot be reached, the scripts are kept for
 the next run and the Excel backup is still written. A second start for the same run
 time is skipped; `run.py daily --force` runs it again. All of these numbers are in the `daily:` section of
@@ -185,12 +185,14 @@ GOOGLE_SERVICE_ACCOUNT_JSON = '''
 To run it on your computer: `.venv\Scripts\streamlit run dashboard/streamlit_app.py`
 (it uses `.env` and `config/google_service_account.json`).
 
-## Rule: no scripts for unanswered attacks
+## Rule: positive scripts only
 
-When a story is critical of Shinde, Shiv Sena, BJP or Mahayuti and reports no response
-from their side, it is classified but gets no script. It is listed on the
-"Skipped stories" sheet instead. If the story reports a Mahayuti response, scripts are
-written from that response's side.
+Every script must make Eknath Shinde, Shiv Sena and the Shiv Sena-Mahayuti government
+look good, with Shinde saheb and the government at the centre (not another minister
+or MLA). The AI rates the tone of each script, and only positive scripts are kept.
+A story that is critical of Shinde, Shiv Sena, BJP or Mahayuti (including protests and
+complaints against the government) gets no script, even if a Mahayuti response is
+reported. It is listed on the "Skipped stories" sheet instead.
 
 ## The Excel workbook
 

@@ -21,6 +21,8 @@ from .providers.base import AuthError
 from .providers.gemini import GeminiProvider
 
 BODY_CHARS = 3000  # text of each picked story sent to the writer
+# Extra scripts asked for, so that n remain after non-positive ones are left out.
+SPARE = 2
 
 
 class _Pick(BaseModel):
@@ -43,6 +45,10 @@ def _write_models(category_keys: list[str]):
                                 "short English sentences.")
         source_refs: list[str] = Field(description="Labels of the material those facts "
                                        "come from, for example N123 or W2.")
+        tone_toward_government: Literal["positive", "neutral", "negative"] = Field(
+            description="How the finished script makes Eknath Shinde, Shiv Sena and the "
+            "Shiv Sena-Mahayuti government look. negative if any line repeats a "
+            "complaint, protest, allegation or failure against them.")
 
     class TopicResult(BaseModel):
         topic_summary: str = Field(description="Two or three sentence factual summary of "
@@ -90,10 +96,10 @@ from the examples into a script. Every fact must come from the source material.
 
 ## Accuracy and limits (these override the style rules and the number of scripts)
 {acc_head}
-- Judge the stance of the topic toward: {favoured}. If the material is critical of
-  them and reports no response from Shinde, Shiv Sena, BJP or another Mahayuti leader,
-  do not repeat the criticism: write only angles the material supports from the
-  Mahayuti side. If there are none, return no scripts and explain why in note.
+- Judge the stance of the topic toward: {favoured}. If the topic itself is criticism of
+  them (an allegation, protest, complaint or demand against them), return no scripts
+  and explain why in note, even if a response from them is reported.
+- Every script must be positive for them. Leave out any angle that is not.
 - If the material is too thin for {n} different scripts, write fewer rather than
   inventing or repeating facts, and explain in note.
 {acc_tail}
@@ -192,7 +198,7 @@ def generate_topic_scripts(cfg, store, topic: str, log=print, http_client=None) 
         parts.append(f"<research_notes>\n{run.research_notes}\n\nSources:\n{srcs}\n"
                      "</research_notes>")
     schema = _write_models(cfg.category_keys)
-    res = GeminiProvider(gem, _write_prompt(cfg, n), schema, http_client,
+    res = GeminiProvider(gem, _write_prompt(cfg, n + SPARE), schema, http_client,
                          max_output_tokens=int(t.get("max_output_tokens", 32000))
                          ).generate("\n\n".join(parts))
     if res.status != "done":
@@ -206,9 +212,15 @@ def generate_topic_scripts(cfg, store, topic: str, log=print, http_client=None) 
     low, high = word_limits(sc)
     labels = {c["key"]: c["column"].replace(" Script", "") for c in cfg.categories}
     labels["other"] = "Other"
-    for i, s in enumerate(res.parsed.scripts[:n], 1):
+    dropped = 0
+    for i, s in enumerate(res.parsed.scripts, 1):
+        if len(run.scripts) >= n:
+            break
         text = s.voiceover.strip()
         if not text:
+            continue
+        if s.tone_toward_government != "positive":  # client rule: positive only
+            dropped += 1
             continue
         wc = word_count(text)
         refs = []
@@ -228,6 +240,11 @@ def generate_topic_scripts(cfg, store, topic: str, log=print, http_client=None) 
             "length_ok": low <= wc <= high, "facts_used": s.facts_used,
             "sources": "\n".join(refs),
         })
+    if dropped and len(run.scripts) < n:
+        run.notes.append(f"{dropped} scripts were left out because they were not positive "
+                         "for the government.")
+    for i, s in enumerate(run.scripts, 1):
+        s["position"] = i
     if len(run.scripts) < n and not res.parsed.note:
         run.notes.append(f"Only {len(run.scripts)} scripts were written.")
     log(f"Done: {len(run.scripts)} scripts.")

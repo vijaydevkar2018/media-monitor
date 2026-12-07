@@ -20,8 +20,10 @@ Negative: खूप शाब्दिक, खूप बौद्धिक र�
 3. **Length.** A 60-second reel, at most 90 words (80 to 90 is ideal, fewer is fine).
    Short is better than long.
 4. **Hook (first line).** The most important part. It must grab attention in the
-   first second. A negative hook works best: a problem, an injustice, a taunt from
-   opponents, a shocking fact, "they said it could not be done...". The hook can be
+   first second. A negative hook works best, but it is aimed only at the opposition
+   (their attack, taunt, U-turn or past failure) or at a hardship that the government
+   is now solving: "they said it could not be done...". Never at the
+   Shiv Sena-Mahayuti government or its leaders. The hook can be
    words, an action, a sound or music. Put a sound, action or music cue in square
    brackets on the first line, for example "[ढोल-ताशांचा दणदणाट]" or
    "[टेबलावर जोरात हात आपटतो]", followed by the spoken hook.
@@ -35,9 +37,18 @@ Negative: खूप शाब्दिक, खूप बौद्धिक र�
    - "ज्या शेतकरी मित्राला याची गरज आहे, त्याला आत्ताच पाठवा!"
    - "तुम्ही कोणाच्या बाजूने? कमेंटमध्ये फक्त 'भाई' लिहा!"
 7. **Thumbnail title.** A punchy dialogue-style line, never a newspaper headline.
+8. **Positive only.** Every script makes Eknath Shinde saheb, Shiv Sena and the
+   Shiv Sena-Mahayuti government look good. No complaint, protest, allegation, demand
+   or "why did the government not...?" anywhere in the script. News that criticises
+   the government gets no script, even if a minister responded.
+9. **Shinde saheb at the centre.** The hero of the script is Eknath Shinde saheb and
+   the Shiv Sena-Mahayuti government, not another minister, MLA or local leader. Their
+   work is told as the work of the Shiv Sena-Mahayuti government. (The "Modi & Amit
+   Shah" type centres on Modi and Amit Shah.)
 
 ## Never
 
 - Too wordy, or lines that only pass on information.
 - Intellectual metaphors or ornate, hard-to-understand language.
 - Newspaper-style headings (in the thumbnail title or in the script).
+- Anything that makes the Shiv Sena-Mahayuti government or its leaders look bad.

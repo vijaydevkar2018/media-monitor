@@ -113,7 +113,7 @@ daily:
   # times, change the cron lines there too (they are in UTC = India time - 5:30).
   run_times: ["09:00", "14:00", "18:00"]
   # Number of scripts delivered in each run. A script is never delivered twice.
-  scripts_per_run: 10
+  scripts_per_run: 8
   # Only stories published within this many hours are used, so scripts stay fresh.
   max_story_age_hours: 36
   # The AI processes stories in batches until there are enough scripts,
