@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA = """
@@ -155,6 +155,26 @@ class Store:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
         self.conn.commit()
 
+    def prune(self, text_days: float, unused_days: float) -> None:
+        """Keeps the file small: GitHub rejects files over 100 MB.
+
+        Clears article text after text_days, and removes stories the AI never read
+        after unused_days. Analysed stories and their scripts are always kept."""
+        def cutoff(days: float) -> str:
+            return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+
+        self.conn.execute("UPDATE stories SET body = NULL WHERE body IS NOT NULL "
+                          "AND captured_at < ?", (cutoff(text_days),))
+        self.conn.execute(
+            "DELETE FROM stories WHERE captured_at < ? "
+            "AND id NOT IN (SELECT story_id FROM analyses) "
+            "AND id NOT IN (SELECT story_id FROM scripts)", (cutoff(unused_days),))
+        self.conn.commit()
+        free = self.conn.execute("PRAGMA freelist_count").fetchone()[0]
+        total = self.conn.execute("PRAGMA page_count").fetchone()[0]
+        if free > total * 0.2:
+            self.conn.execute("VACUUM")
+
     # ---- stories -------------------------------------------------------
     def has_url(self, canonical_url: str) -> bool:
         row = self.conn.execute(
@@ -217,6 +237,7 @@ class Store:
         params = (source_id, limit) if source_id else (limit,)
         return self.conn.execute(
             "SELECT * FROM stories WHERE ai_status IN ('pending', 'error') "
+            "AND body IS NOT NULL "  # NULL: the text was cleared by prune()
             f"{source_sql}ORDER BY published_at DESC LIMIT ?",
             params,
         ).fetchall()

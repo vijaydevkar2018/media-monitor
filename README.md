@@ -153,7 +153,9 @@ first one delivered. GitHub can start scheduled runs 5 to 30 minutes late when i
 3. Open the Actions tab > "Daily scripts" > "Run workflow" to test it once.
 
 Each run saves its database to `state/monitor.db` in the repository, so the next run
-knows which scripts were already delivered. The day's Excel copy is kept for 30 days
+knows which scripts were already delivered. GitHub refuses files over 100 MB, so each
+run first clears article text older than 7 days and unused stories older than 60 days
+(`storage:` in settings.yaml); scripts are always kept. The day's Excel copy is kept for 30 days
 under the run's "Artifacts". If a run fails, GitHub e-mails the repository owner.
 
 Local runs use `data/monitor.db`, which stays on your computer and is separate from

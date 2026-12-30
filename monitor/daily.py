@@ -189,6 +189,10 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
             "Use --force to run again.")
         return "skipped"
 
+    keep = cfg.settings.get("storage", {})
+    store.prune(float(keep.get("article_text_days", 7)),
+                float(keep.get("unused_story_days", 60)))
+
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     run_id = store.conn.execute(
         "INSERT INTO daily_runs (run_date, slot, started_at, status) "

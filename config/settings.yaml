@@ -135,6 +135,14 @@ daily:
   # enough different stories.
   one_script_per_story: true
 
+# Keeps the database under GitHub's 100 MB file limit. Scripts are never removed.
+storage:
+  # Full article text is cleared after this many days (must be more than
+  # topic: lookback_hours and daily: max_story_age_hours).
+  article_text_days: 7
+  # Stories the AI never read are removed after this many days.
+  unused_story_days: 60
+
 # Google Sheet that receives the daily scripts.
 google_sheet:
   enabled: true
