@@ -1,5 +1,5 @@
 """The scheduled job: collect news, write scripts until there are enough, pick exactly
-the configured number (10) and deliver them to the Google Sheet and an Excel file.
+the configured number and deliver them to the Google Sheet and an Excel file.
 
 It runs several times a day (daily: run_times in settings.yaml, India time), started
 by GitHub Actions (.github/workflows/daily.yml). Each run time is a "slot": a slot is
@@ -16,6 +16,7 @@ from openpyxl import Workbook
 
 from .ai import PROMPT_VERSION
 from .export import IST, _ist, _write_sheet
+from .filters import story_priority
 from .gsheet import SCRIPT_HEADERS, SheetError, SheetWriter
 from .pipeline import collect_all
 from .providers.base import AuthError
@@ -81,15 +82,26 @@ def candidate_scripts(store: Store, cutoff_iso: str, one_per_story: bool) -> lis
     return [Candidate(dict(r)) for r in rows]
 
 
-def select_scripts(cands: list[Candidate], need: int, one_per_story: bool) -> list[Candidate]:
+def select_scripts(cands: list[Candidate], need: int, one_per_story: bool,
+                   min_per_type: dict | None = None,
+                   max_per_type: dict | None = None) -> list[Candidate]:
+    """Fills the min_per_type places first, then the rest by confidence and variety.
+    max_per_type is never exceeded, even if fewer than `need` scripts are picked."""
+    minimum, maximum = min_per_type or {}, max_per_type or {}
     picked: list[Candidate] = []
     used_groups: set = set()
     type_count: Counter = Counter()
     pool = list(cands)
-    while len(picked) < need and pool:
+    while len(picked) < need:
+        pool = [c for c in pool if type_count[c.row["category_key"]]
+                < maximum.get(c.row["category_key"], need)]
+        if not pool:
+            break
         eligible = [c for c in pool if c.group not in used_groups] if one_per_story else pool
-        if not eligible:
-            eligible = pool  # not enough different stories: allow a second type of one
+        wanted = [c for c in eligible if type_count[c.row["category_key"]]
+                  < minimum.get(c.row["category_key"], 0)]
+        # Not enough different stories: allow a second type of one.
+        eligible = wanted or eligible or pool
         best = max(eligible, key=lambda c: (
             c.score - VARIETY_PENALTY * type_count[c.row["category_key"]],
             c.row["published_at"] or "",
@@ -101,13 +113,18 @@ def select_scripts(cands: list[Candidate], need: int, one_per_story: bool) -> li
     return picked
 
 
-def _fresh_pending(store: Store, cutoff_iso: str, limit: int):
-    return store.query(
+def _fresh_pending(store: Store, cutoff_iso: str, limit: int, cfg):
+    """The next stories to read: highest priority first, newest first within a priority."""
+    rows = store.query(
         "SELECT * FROM stories WHERE ai_status IN ('pending', 'error') "
         "AND COALESCE(published_at, captured_at) >= ? "
-        "ORDER BY published_at DESC LIMIT ?",
-        (cutoff_iso, limit),
+        "ORDER BY published_at DESC",
+        (cutoff_iso,),
     )
+    bonus = {s["id"]: int(s.get("priority_points", 0)) for s in cfg.sources}
+    rows.sort(key=lambda r: story_priority(r["headline"], cfg.keywords)[0]
+              + bonus.get(r["source_id"], 0), reverse=True)
+    return rows[:limit]
 
 
 def _rows(picked: list[Candidate], run_label: str, cat_label: dict) -> list[list]:
@@ -152,6 +169,12 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
     d = cfg.settings["daily"]
     need = int(d.get("scripts_per_run", 10))
     one_per_story = bool(d.get("one_script_per_story", True))
+    min_per_type = d.get("min_per_type") or {}
+    max_per_type = d.get("max_per_type") or {}
+
+    def pick(cands):
+        return select_scripts(cands, need, one_per_story, min_per_type, max_per_type)
+
     run_date, auto_slot = current_slot(d.get("run_times", ["09:00", "14:00", "18:00"]), now)
     slot = slot or auto_slot
     run_label = f"{run_date} {slot}"
@@ -190,13 +213,19 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
         batch_size = int(d.get("batch_size", 12))
         analyzer = None
         while analysed < max_stories:
-            cands = candidate_scripts(store, cutoff, one_per_story)
-            enough = len({c.group for c in cands}) if one_per_story else len(cands)
-            if enough >= need:
-                break
-            batch = _fresh_pending(store, cutoff, min(batch_size, max_stories - analysed))
+            ready = pick(candidate_scripts(store, cutoff, one_per_story))
+            distinct = len({c.group for c in ready}) if one_per_story else len(ready)
+            batch = _fresh_pending(store, cutoff, min(batch_size, max_stories - analysed), cfg)
             if not batch:
                 break
+            if distinct >= need:
+                heroic = sum(c.row["category_key"] == "heroic" for c in ready)
+                if heroic >= min_per_type.get("heroic", 0):
+                    break
+                # Read on for heroic scripts only while likely heroic stories are waiting.
+                batch = [s for s in batch if story_priority(s["headline"], cfg.keywords)[1]]
+                if not batch:
+                    break
             if analyzer is None:
                 from .ai import Analyzer
                 analyzer = Analyzer(cfg, store, http_client=http_client)
@@ -207,10 +236,14 @@ def run_daily(cfg, store: Store, out_dir: Path, force: bool = False, log=print,
 
         # 3. Pick exactly `need` scripts.
         cands = candidate_scripts(store, cutoff, one_per_story)
-        picked = select_scripts(cands, need, one_per_story)
+        picked = pick(cands)
         if len(picked) < need:
             notes.append(f"only {len(picked)} fresh scripts available (stories analysed: "
                          f"{analysed}, cap {max_stories})")
+        for key, low in min_per_type.items():
+            got = sum(c.row["category_key"] == key for c in picked)
+            if got < low:
+                notes.append(f"{got} of {low} {key} scripts: not enough such news")
         cat_label = {c["key"]: c["column"].replace(" Script", "") for c in cfg.categories}
         rows = _rows(picked, run_label, cat_label)
 

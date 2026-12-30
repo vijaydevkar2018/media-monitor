@@ -2,6 +2,8 @@
 # type: rss        -> public RSS feeds of a news website
 # type: instagram  -> Instagram account via the official Meta Graph API (needs .env values)
 # enabled: false   -> skip this source
+# priority_points  -> optional: added to the reading order of all its stories
+#                     (see "priority" in keywords.yaml)
 
 sources:
   - id: abp_majha
@@ -45,6 +47,19 @@ sources:
                     international, jobs, education, travel, food, web-stories]
     max_articles_per_run: 60
     delay_seconds: 1.0
+
+  # The state government's official news portal: relief, schemes, projects and what the
+  # ministers did. The third feed is the site's own search for "एकनाथ शिंदे".
+  - id: mahasamvad
+    name: Mahasamvad (Govt of Maharashtra)
+    type: rss
+    language: mr
+    enabled: true
+    priority_points: 1
+    feeds:
+      - https://mahasamvad.in/feed/
+      - https://mahasamvad.in/feed/?paged=2
+      - https://mahasamvad.in/?s=%E0%A4%8F%E0%A4%95%E0%A4%A8%E0%A4%BE%E0%A4%A5+%E0%A4%B6%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%87&feed=rss2
 
   - id: ig_bjp4maharashtra
     name: bjp4maharashtra (Instagram)

@@ -10,7 +10,8 @@ Video, thumbnail and carousel generation are not included.
 ## How it works
 
 1. **Collect.** Reads the RSS feeds of ABP Majha and TV9 Marathi, and Lokmat's live
-   sitemap of its latest articles (its RSS feeds were thin and days old). Instagram
+   sitemap of its latest articles (its RSS feeds were thin and days old). Also reads
+   Mahasamvad, the state government's official news portal. Instagram
    accounts are read through the official Meta Graph API once it is set up.
 2. **Filter.** Keeps stories about Eknath Shinde, Shiv Sena, Mahayuti, the state
    government, Modi and Amit Shah, or their opponents. Farmer, women, scheme and
@@ -99,16 +100,20 @@ servers, so no computer needs to be on (see "Running in the cloud" below). Each 
 
 1. Collects the latest news from all sources.
 2. Writes scripts, 12 stories at a time, using only stories from the last 36 hours,
-   until there are enough fresh scripts (at most 60 stories a run). Only scripts
+   until there are enough fresh scripts (at most 60 stories a run). Stories whose
+   headline shows a leader helping people, Eknath Shinde or good news are read first,
+   and quarrels last (`priority:` in `config/keywords.yaml`). Only scripts
    written with the current prompt and brief are used.
-3. Picks exactly 8 scripts: one per story, spread across the six types, highest
-   confidence first, within the word limit. A script or story delivered in an
+3. Picks 8 scripts: up to 3 places are kept for heroic scripts, at most 1 is a
+   controversy script (`min_per_type` and `max_per_type`), and the rest are spread
+   across the other types, one per story, highest confidence first, within the word
+   limit. A script or story delivered in an
    earlier run is never delivered again.
 4. Adds them to the top of the "Daily Scripts" tab of the Google Sheet, numbered 1-8
    with the run's date and time, and adds a line to the "Run Log" tab.
 5. Saves the same 8 scripts to `output/scripts_<date>_<time>.xlsx` as a backup.
 
-If fewer than 8 fresh scripts exist (a quiet news day), it delivers what it has and
+If fewer than 8 fresh scripts exist (a quiet news day, or little besides controversy), it delivers what it has and
 the Run Log says so. If the Google Sheet cannot be reached, the scripts are kept for
 the next run and the Excel backup is still written. A second start for the same run
 time is skipped; `run.py daily --force` runs it again. All of these numbers are in the `daily:` section of
@@ -240,5 +245,6 @@ It has these limits:
 
 The AI is instructed to use only facts in the source text and to attribute every
 allegation to the person who made it. It must not invent numbers or views. Risky stories
-are flagged with "Needs fact check" and risk flags. All scripts are drafts until a
+are flagged with "Needs fact check" and risk flags, and so is a script that names
+Shinde when its news story does not. All scripts are drafts until a
 reviewer approves them.

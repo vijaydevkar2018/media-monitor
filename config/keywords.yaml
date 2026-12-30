@@ -88,6 +88,36 @@ exclude:
   - horoscope
   - IPL
 
+# Reading order. Each run can read only some of the collected stories, so the ones most
+# likely to give a heroic or positive script are read first and quarrels last.
+# Only the headline is checked. Each group adds its points once.
+priority:
+  # Someone acts for people: rescue, relief, a visit, a firm order, a promise kept.
+  # A headline with one of these (and no controversy word) is a likely heroic story.
+  heroic:
+    points: 3
+    terms: [मदतीला, मदतीसाठी, मदतीचा हात, धावून आल, धावून जा, धाव घेतली, बचावकार्य, सुखरूप,
+            जीवदान, प्राण वाचव, जीव वाचव, देवदूत, माणुसकी, विचारपूस, सांत्वन, धीर दिला,
+            भिऊ नकोस, पाठीशी, शब्द पाळ, आश्वासन पूर्ण, वचनपूर्ती, फोन करून, थेट फोन, शिंदेंचा फोन,
+            घेतली दखल, शिंदेंकडून दखल, तातडीची बैठक, तातडीचे आदेश, गाठ आमच्याशी, डायरेक्ट जेल,
+            rescue, rushed to help]
+  # Eknath Shinde himself is in the headline.
+  shinde:
+    points: 2
+    terms: [एकनाथ शिंदे, एकनाथजी शिंदे, उपमुख्यमंत्री शिंदे, शिंदे साहेब, Eknath Shinde, DCM Shinde]
+  # Good news for people.
+  good_news:
+    points: 1
+    terms: [दिलासा, मदत, अनुदान, योजना, खुशखबर, आनंदाची बातमी, लाभ, मंजुरी, लोकार्पण,
+            भूमिपूजन, उद्घाटन, मेट्रो, रोजगार, घरे, शेतकऱ्यां, लाडकी बहीण, लाडक्या बहिणी]
+  # Quarrels, allegations and party splits.
+  controversy:
+    points: -4
+    terms: [टीका, टोला, आरोप, हल्लाबोल, पलटवार, प्रत्युत्तर, वादग्रस्त, वादाच, वादावर, वादात,
+            खळबळ, भूकंप, फूट, फुटणार, फोडाफोडी, गौप्यस्फोट, निशाणा, घणाघात, डिवचल, धक्का, घोटाळा,
+            भ्रष्टाचार, राजीनामा, आक्रमक, रास्तारोको, आंदोलक, संतप्त, नाराज, सवाल, राऊत,
+            उद्धव ठाकरे, ठाकरे गट, Uddhav, Sanjay Raut, controversy]
+
 # The 12 news types from the client's keyword sheet.
 # search_phrases: the original English search phrases from the sheet (kept for reference
 #                 and for a future search-based source).

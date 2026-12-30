@@ -62,9 +62,13 @@ categories:
     column: Heroic Script
     sheet_name: HEroic
     definition: >
-      हिरॉईक. A person (usually Eknath Shinde or a Mahayuti leader) acts bravely, rushes
-      to a disaster or accident site, rescues or helps people, or keeps a promise
-      through decisive action. The action itself must be described in the text.
+      हिरॉईक. A person (usually Eknath Shinde or a Mahayuti leader) acts for people:
+      rushes to a disaster or accident site, rescues or helps someone, phones, meets or
+      visits people in trouble, stands up for farmers, women or workers against those who
+      harass them, gives a firm order that solves their problem, or keeps a promise.
+      Also rescues and brave acts by government teams. The action itself must be
+      described in the text. An attack on a political opponent, a party split or an
+      election win is not heroic.
   - key: family_emotional
     column: Family & Emotional Script
     sheet_name: Family and emotinal
@@ -114,6 +118,13 @@ daily:
   run_times: ["09:00", "14:00", "18:00"]
   # Number of scripts delivered in each run. A script is never delivered twice.
   scripts_per_run: 8
+  # Mix of each run, by category key (see categories above).
+  # minimum: these places are filled first, when the news has such stories.
+  # maximum: never more than this, even if the run then has fewer scripts.
+  min_per_type:
+    heroic: 3
+  max_per_type:
+    controversy_criticism: 1
   # Only stories published within this many hours are used, so scripts stay fresh.
   max_story_age_hours: 36
   # The AI processes stories in batches until there are enough scripts,

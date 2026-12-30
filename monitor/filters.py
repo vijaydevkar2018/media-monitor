@@ -44,6 +44,17 @@ def check_keywords(headline: str, body: str, kw: dict) -> KeywordResult:
     return KeywordResult(passed=passed, matched=matched, news_types=news_types)
 
 
+def story_priority(headline: str, kw: dict) -> tuple[int, bool]:
+    """Reading order from the "priority" section of keywords.yaml.
+
+    Returns (points, likely_heroic). Higher points are read by the AI first."""
+    low = headline.lower()
+    groups = kw.get("priority") or {}
+    hits = {name for name, g in groups.items() if _found(g.get("terms", []), low)}
+    points = sum(int(groups[name].get("points", 0)) for name in hits)
+    return points, "heroic" in hits and "controversy" not in hits
+
+
 def _normalise(headline: str) -> str:
     # Drop English label prefixes such as "Rohit Pawar : " or "Maharashtra News LIVE:".
     h = re.sub(r"^[A-Za-z0-9 ,.&'-]{3,80}:\s*", "", headline.strip())
